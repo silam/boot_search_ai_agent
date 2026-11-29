@@ -28,7 +28,10 @@ from app.embeddings.base import ImageEmbedder, TextEmbedder, l2_normalize
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 
-
+# Utility function to hash a feature into a fixed-dimensional bucket with a signed value.
+# Returns a tuple of (bucket index, signed value) for the given feature string.
+# This is used in the HashingTextEmbedder to map features to a fixed-size vector.
+    
 def _bucket(feature: str, dim: int) -> tuple[int, float]:
     h = int(hashlib.md5(feature.encode()).hexdigest(), 16)
     return h % dim, (1.0 if (h >> 64) & 1 else -1.0)  # signed hashing reduces collision bias
@@ -40,6 +43,9 @@ class HashingTextEmbedder(TextEmbedder):
     def __init__(self, dim: int = 768):
         self.dim = dim
 
+    # Extract features from the input text: unigrams, bigrams, and character trigrams with weights.
+    # Returns a list of (feature string, weight) tuples for the given text.
+    # The features include:
     def _features(self, text: str) -> list[tuple[str, float]]:
         toks = _TOKEN.findall(text.lower())
         feats: list[tuple[str, float]] = [(f"w:{t}", 1.0) for t in toks]
@@ -49,6 +55,9 @@ class HashingTextEmbedder(TextEmbedder):
             feats += [(f"c:{padded[i:i + 3]}", 0.25) for i in range(len(padded) - 2)]
         return feats
 
+    # - Unigrams (single words) with weight 1.0
+    # - Bigrams (pairs of consecutive words) with weight 0.7
+    # - Character trigrams (3-character sequences within each word) with weight 0.25    
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         out = np.zeros((len(texts), self.dim), dtype=np.float32)
         for row, text in enumerate(texts):
@@ -71,6 +80,8 @@ class ColorShapeImageEmbedder(ImageEmbedder):
     def __init__(self):
         self.dim = self.BINS ** 3 + self.MASK * self.MASK
 
+    # Embed a single image into a fixed-dimensional vector.
+    # Returns a numpy array of shape (self.dim,).   
     def _embed_one(self, img: Image.Image) -> np.ndarray:
         img = img.convert("RGB").resize((128, 128))
         arr = np.asarray(img, dtype=np.int32)

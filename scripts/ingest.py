@@ -33,11 +33,17 @@ def main() -> None:
     s = get_settings()
     setup_logging(s.log_level)
     boots, chunks = transform(s, args.source)
+
+
+    
     if args.transform_only:
         return
     if s.qdrant_url == ":memory:":
         print("QDRANT_URL is ':memory:' -> nothing to persist. The API indexes itself at startup.")
         return
+
+
+    
     text_emb, img_emb = get_embedders()
     store = QdrantStore(s.qdrant_url, s.qdrant_api_key, s.text_collection, s.image_collection)
     index(s, store, text_emb, img_emb, boots, chunks, recreate=args.recreate)

@@ -68,7 +68,11 @@ def to_bool(v: Any) -> bool:
         return v
     return str(v).strip().lower() in {"true", "yes", "y", "1"}
 
-
+# Convert various representations of price values to a float.
+# Parameters:
+# - v: The value to be converted.
+# Returns:
+# - A float representing the interpreted price, or None if conversion fails.
 def to_price(v: Any) -> float | None:
     try:
         return float(re.sub(r"[^\d.]", "", str(v)))
@@ -93,7 +97,14 @@ def view_from_path(path: str) -> str:
     m = _VIEW_FROM_NAME.match(stem)
     return m.group(1) if m else "unknown"
 
-
+# Clean and normalise a list of raw boot records for ingestion.
+# Parameters:
+# - raw_records: A list of dictionaries representing raw boot data.
+# - image_root: Optional path to the root directory containing boot images.
+# Returns:
+# - A tuple containing:
+#   - A list of cleaned and normalised boot records.
+#   - A list of problems encountered during the cleaning process.
 def normalise_images(rec: dict[str, Any]) -> tuple[list[dict[str, str]], list[str]]:
     """Return (clean image list, problems). Order is kept: the first photo is the primary one."""
     raw = rec.get("images") or ([rec["image"]] if rec.get("image") else [])

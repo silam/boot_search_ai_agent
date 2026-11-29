@@ -15,18 +15,19 @@ team actually alerts on — they measure quality, not just uptime.
 """
 from prometheus_client import Counter, Histogram
 
-HTTP_REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "path", "status"])
-HTTP_LATENCY = Histogram("http_request_duration_seconds", "HTTP latency", ["method", "path"],
-                         buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
-SEARCHES = Counter("searches_total", "Searches", ["mode", "understood_by"])
+# Prometheus metrics for monitoring the application. Each metric is accompanied by a comment explaining its purpose.
+HTTP_REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "path", "status"]) # Tracks the total number of HTTP requests, with labels for method, path, and status code.
+HTTP_LATENCY = Histogram("http_request_duration_seconds", "HTTP latency", ["method", "path"], #
+                         buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)) # Tracks the HTTP request latency.
+SEARCHES = Counter("searches_total", "Searches", ["mode", "understood_by"]) # Tracks the number of searches, with labels indicating the mode and whether the search was understood by the system.
 NODE_LATENCY = Histogram("agent_node_duration_seconds", "Agent node latency", ["node"],
-                         buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5))
-CACHE_HITS = Counter("cache_hits_total", "Cache hits")
-CACHE_MISSES = Counter("cache_misses_total", "Cache misses")
-ZERO_RESULTS = Counter("zero_result_searches_total", "Searches that returned nothing")
-GROUNDING_FAILURES = Counter("answer_grounding_failures_total", "LLM answers rejected by output guard")
-GUARDRAIL_BLOCKS = Counter("guardrail_blocks_total", "Requests blocked by input guard")
-LLM_TOKENS = Counter("llm_tokens_total", "LLM tokens", ["direction"])
-LLM_COST = Counter("llm_cost_usd_total", "Estimated LLM spend (USD)")
-LLM_ERRORS = Counter("llm_errors_total", "LLM call errors", ["type"])
-FEEDBACK = Counter("feedback_total", "User feedback", ["rating"])
+                         buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5)) # Tracks the latency of agent nodes.
+CACHE_HITS = Counter("cache_hits_total", "Cache hits") # Tracks the number of cache hits.
+CACHE_MISSES = Counter("cache_misses_total", "Cache misses") # Tracks the number of cache misses.
+ZERO_RESULTS = Counter("zero_result_searches_total", "Searches that returned nothing") # Tracks the number of searches that returned no results.
+GROUNDING_FAILURES = Counter("answer_grounding_failures_total", "LLM answers rejected by output guard") # Tracks the number of LLM answers rejected by the output guard.
+GUARDRAIL_BLOCKS = Counter("guardrail_blocks_total", "Requests blocked by input guard") #
+LLM_TOKENS = Counter("llm_tokens_total", "LLM tokens", ["direction"]) #`direction` should indicate whether tokens are "input" or "output".
+LLM_COST = Counter("llm_cost_usd_total", "Estimated LLM spend (USD)") # Tracks the total estimated cost of LLM usage in USD.
+LLM_ERRORS = Counter("llm_errors_total", "LLM call errors", ["type"]) #`type` should indicate the kind of error (e.g., "timeout", "rate_limit").
+FEEDBACK = Counter("feedback_total", "User feedback", ["rating"]) #`rating` should be one of the possible feedback ratings (e.g., "good", "bad").
