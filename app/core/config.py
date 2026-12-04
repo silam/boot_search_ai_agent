@@ -84,15 +84,19 @@ class Settings(BaseSettings):
     llm_input_cost_per_mtok: float = 1.0
     llm_output_cost_per_mtok: float = 5.0
 
-    @property
+    # ---- directories for raw and processed data
+    # data_dir: Path = PROJECT_ROOT / "data"
+    @property #
+    # Directory for raw data files.
     def raw_dir(self) -> Path:
         return self.data_dir / "raw"
 
     @property
+    # Directory for processed data files.
     def processed_dir(self) -> Path:
         return self.data_dir / "processed"
 
-
-@lru_cache
+# ------------------------------------------------------------------ settings cache
+@lru_cache # Cache the settings instance to avoid reloading it multiple times.
 def get_settings() -> Settings:
     return Settings()

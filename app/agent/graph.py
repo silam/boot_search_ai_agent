@@ -217,6 +217,10 @@ class BootSearchAgent:
                 "trace": _trace(state, "retrieve", t0, attempt=state.get("attempts", 0) + 1, per_tool_hits=counts,
                                 per_tool_ms={k: round(v, 2) for k, v in latencies.items()}, fused=len(results))}
 
+
+    # ================================================================ reflection
+    # Reflect node: if the search results are unsatisfactory, relax filters and retry
+    # The reflect node examines the current state and decides whether to retry with relaxed filters or give up.
     def reflect(self, state: AgentState) -> AgentState:
         """If nothing matched, relax the most restrictive remaining filter and retry."""
         t0 = time.perf_counter()
@@ -275,7 +279,18 @@ class BootSearchAgent:
     def _build(self):
         g = StateGraph(AgentState)
         for name in ("guard_input", "understand", "retrieve", "reflect", "generate", "guard_output"):
-            g.add_node(name, getattr(self, name))
+            # Add each agent method as a node in the graph
+            # This loop adds each agent method as a node in the state graph.
+            # The node name is the method name, and the node function is the method itself.
+            # The node function will be called with the current agent state and should return the next state.
+            # The node function should handle the logic for that step of the agent's process.
+            # The node function should return the next state, which will be passed to the next node in the graph.
+            # The node function should not modify the graph itself; it only processes the state and returns the next state.
+            # getattr(self, name) retrieves the method from the agent instance by name.
+
+            g.add_node(name, getattr(self, name)) # Add each agent method as a node in the graph
+
+
         g.set_entry_point("guard_input")
         g.add_conditional_edges("guard_input", lambda s: "end" if s.get("blocked") else "go",
                                 {"end": END, "go": "understand"})
@@ -291,6 +306,11 @@ class BootSearchAgent:
         g.add_edge("guard_output", END)
         return g.compile()
 
+
+
+
+    # ================================================================ public API
+    # Run the agent with the given query, images, and parameters.
     def run(self, query: str = "", images=None, mode: str = "auto", user_filters: Filters | None = None,
             top_k: int = 8, variant: str = "A") -> AgentState:
         return self.graph.invoke({

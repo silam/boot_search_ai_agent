@@ -68,7 +68,8 @@ class AppState:
 
 state = AppState()
 
-
+# ------------------------------------------------------------------ application lifespan
+#  Loads heavy objects (agent, cache, store) once at startup and yields control to the app.
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     t0 = time.perf_counter()

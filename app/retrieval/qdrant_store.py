@@ -45,8 +45,11 @@ from app.core.models import Boot, Chunk, Filters, ProductImage, RetrievedItem
 log = get_logger(__name__)
 _NS = uuid.UUID("6f1c2b1e-3c3a-4f0e-9b4a-2d5c9b7f0a11")
 
-
+# ------------------------------------------------------------------ point ID and payload
+#   Functions for generating deterministic point IDs and constructing payloads for boots.
 def point_id(key: str) -> str:
+    # Compute a deterministic UUID for the given key using the namespace _NS.
+    # This ensures consistent point IDs for the same chunk or image across re-ingestions.
     return str(uuid.uuid5(_NS, key))
 
 
@@ -99,40 +102,18 @@ class QdrantStore:
         if url == ":memory:" or url.startswith("path:"):
             # Local mode does exact search and ignores payload indexes/HNSW params; that's expected
             warnings.filterwarnings("ignore", message=".*(Payload indexes|Local mode).*")
+
         if url == ":memory:":
-            self.client = QdrantClient(location=":memory:")
+            self.client = QdrantClient(location=":memory:") # in-memory Qdrant instance
         elif url.startswith("path:"):
             self.client = QdrantClient(path=url.removeprefix("path:"))   # embedded, persisted to disk
         else:
-            self.client = QdrantClient(url=url, api_key=api_key, timeout=30)
+            self.client = QdrantClient(url=url, api_key=api_key, timeout=30) # remote Qdrant instance
+        
         self.text_collection = text_collection
         self.image_collection = image_collection
 
-    # ------------------------------------------------------------------ schema
-    def ensure_collections(self, text_dim: int, image_dim: int, recreate: bool = False) -> None:
-        for name, dim in ((self.text_collection, text_dim), (self.image_collection, image_dim)):
-            exists = self.client.collection_exists(name)
-            if exists and recreate:
-                self.client.delete_collection(name)
-                exists = False
-            if exists:
-                current = self.client.get_collection(name).config.params.vectors.size
-                if current != dim:  # embedding model changed -> old vectors are meaningless
-                    log.warning(f"Recreating {name}: dim {current} -> {dim}")
-                    self.client.delete_collection(name)
-                    exists = False
-            if not exists:
-                self.client.create_collection(
-                    collection_name=name,
-                    vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
-                    hnsw_config=models.HnswConfigDiff(m=16, ef_construct=128),
-                )
-                # Payload indexes make filtered search fast (no effect in :memory: mode, required at scale)
-                for field, schema in (("category", "keyword"), ("color", "keyword"), ("safety_toe", "keyword"),
-                                      ("waterproof", "bool"), ("price", "float"), ("boot_id", "keyword"),
-                                      ("view", "keyword"), ("path", "keyword")):
-                    self.client.create_payload_index(name, field_name=field, field_schema=schema)
-
+    
     def count(self, collection: str) -> int:
         if not self.client.collection_exists(collection):
             return 0
@@ -149,8 +130,15 @@ class QdrantStore:
             for c, v in zip(chunks, vectors)
         ]
         for i in range(0, len(points), batch):
+            # Upsert the current batch of points into the text collection.
+            # The `points` list contains all points to be upserted, sliced into batches for efficient insertion.
+            # This batch will be upserted into the collection specified by `self.text_collection`.
             self.client.upsert(self.text_collection, points=points[i:i + batch], wait=True)
 
+    # ------------------------------------------------------------------ upserts
+    #   Functions for upserting chunks and images into Qdrant.
+    #   `upsert_chunks` embeds and inserts chunk vectors with their payloads.
+    #   `upsert_images` embeds and inserts image vectors with their payloads, ensuring one point per photo.
     def upsert_images(self, pairs: Sequence[tuple[Boot, ProductImage]], vectors: np.ndarray) -> None:
         """One point per photo. The id is derived from (boot, photo path), so re-indexing
         overwrites instead of duplicating; the payload carries the boot's attributes (for

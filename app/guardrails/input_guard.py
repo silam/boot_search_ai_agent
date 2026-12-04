@@ -58,6 +58,8 @@ def _luhn_ok(number: str) -> bool:
     total = sum(d if i % 2 == 0 else (d * 2 - 9 if d * 2 > 9 else d * 2) for i, d in enumerate(digits))
     return len(digits) >= 13 and total % 10 == 0
 
+# ================================================================ input validation and redaction
+# @dataclass is a Python decorator from the built-in dataclasses module. It automatically generates common methods for classes, such as __init__(), __repr__(), and __eq__().
 
 @dataclass
 class InputCheck:

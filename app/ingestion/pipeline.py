@@ -70,7 +70,7 @@ def transform(settings: Settings, source: str | Path | None = None) -> tuple[lis
     t0 = time.perf_counter()
     raw = loader_for(source).load()
     is_local = not str(source).startswith(("http://", "https://"))
-    
+
     boots, rejected = clean_catalog(raw, image_root=settings.raw_dir if is_local else None)
     chunks = [c for b in boots for c in chunk_boot(b, settings.chunk_size, settings.chunk_overlap)]
 
@@ -102,6 +102,9 @@ def load_processed(settings: Settings) -> tuple[list[Boot], list[Chunk]]:
     chunks = [Chunk.model_validate_json(line) for line in (p / "chunks.jsonl").read_text().splitlines() if line]
     return boots, chunks
 
+# ------------------------------------------------------------------ indexing
+#   This section contains functions for indexing boots and their images into Qdrant.
+#   The main functions are `index` for indexing both text and images, and `index_images` for indexing images specifically.
 
 def index(settings: Settings, store: QdrantStore, text_emb: TextEmbedder, img_emb: ImageEmbedder,
           boots: list[Boot], chunks: list[Chunk], recreate: bool = False) -> None:

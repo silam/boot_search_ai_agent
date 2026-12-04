@@ -25,7 +25,7 @@ from app.core.logging import get_logger
 
 log = get_logger(__name__)
 
-
+# dataclass and field come from the built-in dataclasses module. They help you create classes that store data without writing repetitive code.
 @dataclass
 class LLMUsage:
     calls: int = 0
