@@ -9,7 +9,7 @@ Image search: upload one or more photos of the same boot (different angles), or 
 boot and choose which of its 8-10 photos to search with. Each result shows the photo that
 matched ("matched: sole view") and an expandable gallery of all the boot's photos.
 
-UX-for-AI choices worth mentioning in the discussion:
+UX-for-AI choices worth mentioning in the design:
   * Transparency: every result shows WHICH retrievers found it and the evidence text.
   * Control: the user can override the agent (mode selector, explicit filters).
   * Honesty: relaxed filters and clarifying questions are surfaced, not hidden.
@@ -188,8 +188,15 @@ go = st.button("Search", type="primary", width="stretch")
 
 # ------------------------------------------------------------------ search
 if go:
-    payload = {"query": query or "", "mode": mode, "top_k": top_k, "filters": filters,
-               "session_id": st.session_state.session_id, "use_cache": use_cache}
+    payload = {"query": query or "", 
+               "image_base64": "",
+                "images_base64": [],
+               "mode": mode, 
+               "top_k": top_k, 
+               "filters": filters,
+               "session_id": st.session_state.session_id, 
+               "use_cache": use_cache}
+    
     if query_images:   # first photo + extra angles; the API combines them (symmetric MaxSim)
         payload["image_base64"] = base64.b64encode(query_images[0]).decode()
         payload["images_base64"] = [base64.b64encode(b).decode() for b in query_images[1:]]

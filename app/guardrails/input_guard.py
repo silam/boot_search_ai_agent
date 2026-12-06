@@ -59,7 +59,8 @@ def _luhn_ok(number: str) -> bool:
     return len(digits) >= 13 and total % 10 == 0
 
 # ================================================================ input validation and redaction
-# @dataclass is a Python decorator from the built-in dataclasses module. It automatically generates common methods for classes, such as __init__(), __repr__(), and __eq__().
+# @dataclass is a Python decorator from the built-in dataclasses module. 
+# It automatically generates common methods for classes, such as __init__(), __repr__(), and __eq__().
 
 @dataclass
 class InputCheck:

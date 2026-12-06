@@ -24,7 +24,12 @@ from app.core.models import Boot, SearchResult
 SKU = re.compile(r"\bBOOT-\d{3}\b")
 PRICE = re.compile(r"\$\s?(\d+(?:\.\d{1,2})?)")
 
-
+# Grounding check for LLM-generated answers against retrieved products.
+# dataclass for reporting grounding issues.
+# Usage:
+#   report = check_grounding(answer, results, catalog)
+#   if not report.grounded:
+#       handle_issues(report.issues)
 @dataclass
 class GroundingReport:
     grounded: bool
@@ -35,6 +40,8 @@ def check_grounding(answer: str, results: list[SearchResult], catalog: dict[str,
     issues: list[str] = []
     shown = {r.boot.id for r in results}
 
+    # Check SKUs mentioned in the answer against retrieved products.
+    # Find all SKUs in the answer and ensure they are among the retrieved products.
     for sku in set(SKU.findall(answer)):
         if sku not in shown:
             issues.append(f"mentions SKU {sku} that was not retrieved")
@@ -42,8 +49,14 @@ def check_grounding(answer: str, results: list[SearchResult], catalog: dict[str,
     # Remove the names of shown products first (longest first), so a shown "Cascade II"
     # doesn't make the unshown "Cascade" look mentioned (substring false positive).
     remaining = answer.lower()
+
+    # Check product names mentioned in the answer against retrieved products.
+    # Remove the names of retrieved products from the answer to avoid false positives for unshown products.
     for name in sorted({r.boot.name.lower() for r in results}, key=len, reverse=True):
         remaining = remaining.replace(name, " ")
+
+    # At this point, 'remaining' contains the answer text with all retrieved product names removed.
+    # Now check if any unshown products are mentioned in the remaining text.
     for boot in catalog.values():
         if boot.id not in shown and re.search(rf"\b{re.escape(boot.name.lower())}\b", remaining):
             issues.append(f"mentions product '{boot.name}' that was not retrieved")

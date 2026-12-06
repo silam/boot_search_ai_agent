@@ -1,5 +1,7 @@
 # Core API + agent + retrieval (lite embedding backend). No PyTorch.
 fastapi==0.143.0
+# FastAPI telemetry passes get_logger arguments positionally; OpenTelemetry 1.46.0 made them keyword-only.
+opentelemetry-api==1.45.3
 uvicorn[standard]==0.53.0
 pydantic==2.13.5
 pydantic-settings==2.15.0

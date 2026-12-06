@@ -27,7 +27,7 @@ The agent — a LangGraph state machine that plans, retrieves, reflects, and ans
                          ▼
                         END
 
-DISCUSSION NOTES — what makes this "agentic" rather than a fixed RAG chain?
+ NOTES — what makes this "agentic" rather than a fixed RAG chain?
   * Tool selection: the agent decides which retrievers to call and how to weight them
     from the query (SKU -> keyword-heavy; image uploaded -> image-heavy; visual words ->
     add CLIP text->image).
@@ -108,6 +108,7 @@ class BootSearchAgent:
     # ================================================================ nodes
     # Guard input node: validate and sanitize user input before proceeding
     def guard_input(self, state: AgentState) -> AgentState:
+        print(f"guard_input {state}")
         t0 = time.perf_counter()
         check = check_query(state.get("query", ""), self.settings.max_query_chars)
         
@@ -129,6 +130,7 @@ class BootSearchAgent:
     # ================================================================ understanding
     # Understand node: parse and interpret the user's query to determine search intent and filters
     def understand(self, state: AgentState) -> AgentState:
+        print(f"understand state {state}")
         t0 = time.perf_counter()
 
         # Extract relevant information from the state for query understanding
@@ -207,13 +209,21 @@ class BootSearchAgent:
     # Reflect node: if the search results are unsatisfactory, relax filters and retry
 
     def retrieve(self, state: AgentState) -> AgentState:
+        print(f"retrieve {state}")
         t0 = time.perf_counter()
-        plan = RetrievalPlan(query=state["search_text"], images=state.get("images") or [], tools=state["tools"],
-                             weights=state["weights"], filters=state["filters"], top_k=state.get("top_k", 8))
+        plan = RetrievalPlan(query=state["search_text"], 
+                             images=state.get("images") or [], 
+                             tools=state["tools"],
+                             weights=state["weights"], 
+                             filters=state["filters"], 
+                             top_k=state.get("top_k", 8))
+        
         raw, latencies = self.engine.retrieve(plan)
         results = self.engine.fuse(raw, plan)
         counts = {k: len(v) for k, v in raw.items()}
-        return {"results": results, "retriever_counts": counts, "attempts": state.get("attempts", 0) + 1,
+        return {"results": results, 
+                "retriever_counts": counts, 
+                "attempts": state.get("attempts", 0) + 1,
                 "trace": _trace(state, "retrieve", t0, attempt=state.get("attempts", 0) + 1, per_tool_hits=counts,
                                 per_tool_ms={k: round(v, 2) for k, v in latencies.items()}, fused=len(results))}
 
@@ -222,6 +232,7 @@ class BootSearchAgent:
     # Reflect node: if the search results are unsatisfactory, relax filters and retry
     # The reflect node examines the current state and decides whether to retry with relaxed filters or give up.
     def reflect(self, state: AgentState) -> AgentState:
+        print(f"reflect {state}")
         """If nothing matched, relax the most restrictive remaining filter and retry."""
         t0 = time.perf_counter()
         if state["results"] or state["attempts"] > MAX_RETRIES:
@@ -235,7 +246,9 @@ class BootSearchAgent:
                         "trace": _trace(state, "reflect", t0, decision="retry", relaxed=field)}
         return {"trace": _trace(state, "reflect", t0, decision="give_up")}
 
+    # Generate node: produce the final answer based on search results and user query
     def generate(self, state: AgentState) -> AgentState:
+        print(f"generate {state}")
         t0 = time.perf_counter()
         results, usage = state["results"], state["usage"]
         variant = state.get("variant", "A")

@@ -19,13 +19,6 @@ Endpoints
 Every route is served both at "/" and under "/api", so the same container works behind
 a path-prefix router (Vercel Services rewrites `/api/*` to this service).
 
-DISCUSSION NOTES
-  * Sync endpoints (`def`, not `async def`) on purpose: embedding + Qdrant local mode are
-    CPU-bound/blocking, so FastAPI runs them in its threadpool instead of blocking the
-    event loop.
-  * Heavy objects (models, index) load ONCE in the lifespan hook, not per request.
-  * Middleware adds a request id (propagated into logs and the response header),
-    measures latency, and records Prometheus metrics.
 """
 from __future__ import annotations
 
@@ -85,6 +78,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan,
               description="Agentic multimodal boot search: BM25 + dense vectors + image similarity, fused with RRF.")
+
+
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -126,11 +121,15 @@ def security(request: Request) -> None:
         raise HTTPException(429, "Rate limit exceeded, slow down")
     window.append(now)
 
-
+# ------------------------------------------------------------------ A/B testing variant selection
+#  Determines the A/B testing variant for a given session ID.
+#   Returns "A" or "B" based on a stable hash of the session ID.
 def ab_variant(session_id: str | None) -> str:
     """Stable 50/50 split: the same session always sees the same prompt variant."""
     if not session_id:
         return "A"
+    # Compute a stable hash of the session ID to determine the variant.
+    # Use the MD5 hash of the session ID to consistently assign the session to either "A" or "B".
     return "A" if int(hashlib.md5(session_id.encode()).hexdigest(), 16) % 2 == 0 else "B"
 
 

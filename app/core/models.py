@@ -52,6 +52,7 @@ class Chunk(BaseModel):
     section: Literal["profile", "description", "reviews"]
     text: str
 
+# ---------------------------------------- Filters for retrieval
 
 class Filters(BaseModel):
     """Structured constraints extracted from the query (by the LLM or the rule parser)."""

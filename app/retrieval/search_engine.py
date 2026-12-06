@@ -56,7 +56,8 @@ class RetrievalPlan(BaseModel):
 
 class SearchEngine:
     def __init__(self, store: QdrantStore, text_embedder: TextEmbedder, image_embedder: ImageEmbedder,
-                 catalog: dict[str, Boot], chunks: list[Chunk], candidate_k: int = 40, rrf_k: int = 60,
+                 catalog: dict[str, Boot], chunks: list[Chunk], 
+                 candidate_k: int = 40, rrf_k: int = 60,
                  photos_per_boot: int = 3, image_aggregation: str = "max"):
         self.store = store
         self.text_embedder = text_embedder
@@ -120,6 +121,9 @@ class SearchEngine:
             out = fn(arg, plan.filters)
             return out, (time.perf_counter() - t0) * 1000
 
+        # Submit all retrieval jobs to the thread pool and collect futures for each tool.
+        # Each future will eventually hold the result and latency for its corresponding tool.
+        # The results and latencies will be collected once all futures are completed.
         futures = {tool: self._pool.submit(timed, fn, arg) for tool, (fn, arg) in jobs.items()}
         results, latencies = {}, {}
         for tool, fut in futures.items():

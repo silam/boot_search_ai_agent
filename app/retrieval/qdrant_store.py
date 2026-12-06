@@ -113,6 +113,31 @@ class QdrantStore:
         self.text_collection = text_collection
         self.image_collection = image_collection
 
+# ------------------------------------------------------------------ schema
+    def ensure_collections(self, text_dim: int, image_dim: int, recreate: bool = False) -> None:
+        for name, dim in ((self.text_collection, text_dim), (self.image_collection, image_dim)):
+            exists = self.client.collection_exists(name)
+            if exists and recreate:
+                self.client.delete_collection(name)
+                exists = False
+            if exists:
+                current = self.client.get_collection(name).config.params.vectors.size
+                if current != dim:  # embedding model changed -> old vectors are meaningless
+                    log.warning(f"Recreating {name}: dim {current} -> {dim}")
+                    self.client.delete_collection(name)
+                    exists = False
+            if not exists:
+                self.client.create_collection(
+                    collection_name=name,
+                    vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
+                    hnsw_config=models.HnswConfigDiff(m=16, ef_construct=128),
+                )
+                # Payload indexes make filtered search fast (no effect in :memory: mode, required at scale)
+                for field, schema in (("category", "keyword"), ("color", "keyword"), ("safety_toe", "keyword"),
+                                      ("waterproof", "bool"), ("price", "float"), ("boot_id", "keyword"),
+                                      ("view", "keyword"), ("path", "keyword")):
+                    self.client.create_payload_index(name, field_name=field, field_schema=schema)
+
     
     def count(self, collection: str) -> int:
         if not self.client.collection_exists(collection):
